@@ -8,15 +8,16 @@ import { SuscripcionesModule } from './suscripciones/suscripciones.module';
 
 @Module({
   imports: [
-    // TODO lunes 30 nov: ajustar host/usuario/password con tu MySQL local.
-    // synchronize: false — las 7 tablas ya las crea miercoles-25-ejecucion.sql.
+    // Railway-ready: lee la conexión de variables de entorno.
+    // En local usa localhost/root/'' si no hay variables.
+    // synchronize: false — las 7 tablas ya las crea el SQL de ejecución.
     TypeOrmModule.forRoot({
       type: 'mysql',
-      host: 'localhost',
-      port: 3306,
-      username: 'root',
-      password: '',
-      database: 'agenda360',
+      host: process.env.DB_HOST || process.env.MYSQLHOST || 'localhost',
+      port: Number(process.env.DB_PORT || process.env.MYSQLPORT || 3306),
+      username: process.env.DB_USERNAME || process.env.MYSQLUSER || 'root',
+      password: process.env.DB_PASSWORD || process.env.MYSQLPASSWORD || '',
+      database: process.env.DB_DATABASE || process.env.MYSQLDATABASE || 'agenda360',
       autoLoadEntities: true,
       synchronize: false,
     }),

@@ -1,0 +1,16 @@
+INSERT INTO negocio (nombre, tipo, direccion, telefono, whatsapp, horario_apertura, horario_cierre, plan) VALUES ('Barbería de ejemplo','barberia','Av. Ejemplo 123, Heroica Caborca','6370000000','6370000000','09:00:00','19:00:00','premium');
+SET @negocio_id = LAST_INSERT_ID();
+INSERT INTO empleado (negocio_id, nombre, activo) VALUES (@negocio_id,'Empleado ejemplo',TRUE);
+SET @empleado_id = LAST_INSERT_ID();
+INSERT INTO servicio (negocio_id, nombre, precio_mxn, duracion_min) VALUES (@negocio_id,'Corte de cabello',150.00,30);
+SET @servicio_id = LAST_INSERT_ID();
+INSERT INTO cliente (nombre, whatsapp, correo, consentimiento_en, aviso_version) VALUES ('Cliente ejemplo','6371111111',NULL,NOW(),'2025-11');
+SET @cliente_id = LAST_INSERT_ID();
+INSERT INTO suscripcion (negocio_id, plan, precio_mxn, fecha_inicio, fecha_fin, estado, limite_empleados, limite_citas_mes) VALUES (@negocio_id,'premium',399.00,'2026-11-23',NULL,'activa',3,NULL);
+INSERT INTO cita (folio, negocio_id, cliente_id, servicio_id, empleado_id, fecha_hora, estado, cancelable_hasta) VALUES ('A360-0001',@negocio_id,@cliente_id,@servicio_id,@empleado_id,'2026-12-09 10:00:00','confirmada','2026-12-07 10:00:00');
+SET @cita_id = LAST_INSERT_ID();
+INSERT INTO recordatorio (cita_id, canal, enviado_en, estado) VALUES (@cita_id,'whatsapp',NULL,'programado');
+SELECT 'PRUEBA 1' p; SELECT c.folio, c.fecha_hora, c.estado, s.nombre AS servicio, cl.nombre AS cliente FROM cita c JOIN servicio s ON s.id=c.servicio_id JOIN cliente cl ON cl.id=c.cliente_id WHERE c.negocio_id=@negocio_id AND DATE(c.fecha_hora)='2026-12-09';
+SELECT 'PRUEBA 3' p; SELECT nombre, whatsapp, consentimiento_en, aviso_version FROM cliente WHERE id=@cliente_id;
+SELECT 'PRUEBA 2 (espera 1062)' p;
+INSERT INTO cita (folio, negocio_id, cliente_id, servicio_id, empleado_id, fecha_hora, estado) VALUES ('A360-0002',@negocio_id,@cliente_id,@servicio_id,@empleado_id,'2026-12-09 10:00:00','pendiente');

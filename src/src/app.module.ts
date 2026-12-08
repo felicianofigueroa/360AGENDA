@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { AppController } from './app.controller';
 import { NegociosModule } from './negocios/negocios.module';
 import { ServiciosModule } from './servicios/servicios.module';
 import { CitasModule } from './citas/citas.module';
@@ -20,6 +21,9 @@ import { SuscripcionesModule } from './suscripciones/suscripciones.module';
       database: process.env.DB_DATABASE || process.env.MYSQLDATABASE || 'agenda360',
       autoLoadEntities: true,
       synchronize: false,
+      // Si MySQL tarda en arrancar, reintenta antes de rendirse.
+      retryAttempts: 10,
+      retryDelay: 3000,
     }),
     NegociosModule,
     ServiciosModule,
@@ -27,5 +31,6 @@ import { SuscripcionesModule } from './suscripciones/suscripciones.module';
     RecordatoriosModule,
     SuscripcionesModule,
   ],
+  controllers: [AppController],
 })
 export class AppModule {}

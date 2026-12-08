@@ -1,10 +1,17 @@
-import { Injectable, BadRequestException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
 import { CrearCitaDto } from './dto/crear-cita.dto';
+import { Cita } from './entities/cita.entity';
 import { RecordatoriosService } from '../recordatorios/recordatorios.service';
 
 @Injectable()
 export class CitasService {
-  constructor(private readonly recordatorios: RecordatoriosService) {}
+  constructor(
+    @InjectRepository(Cita)
+    private readonly citasRepo: Repository<Cita>,
+    private readonly recordatorios: RecordatoriosService,
+  ) {}
 
   async crear(dto: CrearCitaDto) {
     // Regla decidida: sin consentimiento no se crea cliente ni cita.
@@ -40,10 +47,46 @@ export class CitasService {
     return { negocio_id: negocioId, fecha, citas: [] };
   }
 
-  cancelar(id: number) {
-    // Regla decidida: solo si faltan ≥ 2 días (hoy <= cancelable_hasta).
-    // TODO: leer la cita, verificar cancelable_hasta, actualizar estado.
-    return { id, estado: 'cancelada' };
+  async cancelar(id: number) {
+    // Regla decidida (20 nov): solo si faltan >= 2 días (hoy <= cancelable_hasta).
+    // Misma regla que la prueba en SQL (prueba-cancelacion-planb.sql):
+    // un solo UPDATE atómico; 1 fila afectada = éxito, 0 = no se cancela.
+    // Se usa NOW() de MySQL, no la hora del servidor Node, para que la API
+    // y la prueba en SQL den el mismo resultado.
+    const resultado = await this.citasRepo
+      .createQueryBuilder()
+      .update(Cita)
+      .set({ estado: 'cancelada' })
+      .where('id = :id', { id })
+      .andWhere("estado = 'confirmada'")
+      .andWhere('cancelable_hasta IS NOT NULL AND NOW() <= cancelable_hasta')
+      .execute();
+
+    if (resultado.affected === 1) {
+      const cita = await this.citasRepo.findOneBy({ id });
+      return {
+        id,
+        folio: cita?.folio,
+        estado: 'cancelada',
+        fecha_hora: cita?.fecha_hora,
+        cancelable_hasta: cita?.cancelable_hasta,
+      };
+    }
+
+    // 0 filas: distinguir "no existe" de "límite vencido / ya cancelada".
+    const cita = await this.citasRepo.findOneBy({ id });
+    if (!cita) {
+      throw new NotFoundException(`No existe una cita con id ${id}.`);
+    }
+    if (cita.estado !== 'confirmada') {
+      throw new BadRequestException(
+        `La cita ${cita.folio} ya está en estado '${cita.estado}' y no se puede cancelar.`,
+      );
+    }
+    throw new BadRequestException(
+      `Ya venció el límite para cancelar la cita ${cita.folio} ` +
+        `(cancelable hasta ${cita.cancelable_hasta}). Solo se puede cancelar con 2 días de anticipación.`,
+    );
   }
 
   reporteDia1(negocioId: number, fecha: string) {
